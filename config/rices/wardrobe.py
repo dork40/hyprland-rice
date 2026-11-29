@@ -29,7 +29,7 @@ RICES = {
                 sub1="dbe3f2", sub0="c2cce0", ov2="a7b3cc", ov1="8f9bb5", ov0="7380a0", s2="4d587a", s1="2f3856",
                 mantle="0b0e18", crust="000000", base="000000"),
         border=("ffffff", "bfe9ff", "e6d6ff"), accent="dbe9ff", inactive="5d6a8a",
-        rounding=15, gaps_in=3, gaps_out=7, border_size=1, blur=(12, 4), bar_r=15, bar_a=0.25, anim="smooth", kitty_a=0.3,
+        rounding=15, gaps_in=3, gaps_out=7, border_size=1, blur=(7, 3), bar_r=15, bar_a=0.25, anim="smooth", kitty_a=0.3,
         radius=1.15, glass=0.35, layers=("waybar", "notifications", "logout_dialog", "swayosd")),
     "mono": dict(wall="~/Pictures/wallpapers/mono/saturn-grey.jpg", desc="Pure greyscale, flat and instant, no animations",
         pal=pal(rosewater="ffffff", pink="e0e0e0", mauve="d0d0d0", red="ffffff", peach="c8c8c8", yellow="f0f0f0",
