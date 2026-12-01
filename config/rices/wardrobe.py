@@ -105,6 +105,20 @@ hl.animation({ leaf = "windows",     enabled = true, speed = 5, spring = "glide"
 hl.animation({ leaf = "windowsMove", enabled = true, speed = 5, spring = "glide" })
 hl.animation({ leaf = "windowsIn",   enabled = true, speed = 5, bezier = "overshot",  style = "popin 60%" })
 hl.animation({ leaf = "workspaces",  enabled = true, speed = 5, bezier = "easeOutQuint", style = "slide" })''',
+        "serp": '''hl.config({ animations = { enabled = true } })
+hl.curve("serp", { type = "bezier", points = { {0.05, 0.9}, {0.1, 1.05} } })
+hl.animation({ leaf = "windows",     enabled = true, speed = 5, bezier = "serp", style = "popin 80%" })
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 5, bezier = "serp", style = "popin 80%" })
+hl.animation({ leaf = "layers",      enabled = true, speed = 5, bezier = "serp", style = "fade" })
+hl.animation({ leaf = "fade",        enabled = true, speed = 5, bezier = "serp" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 5, bezier = "serp", style = "slide" })''',
+        "slide": '''hl.config({ animations = { enabled = true } })
+hl.curve("mango", { type = "bezier", points = { {0.46, 1.0}, {0.29, 1} } })
+hl.animation({ leaf = "windows",     enabled = true, speed = 3.5, bezier = "mango", style = "slide" })
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 3.5, bezier = "mango", style = "slide" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.5, bezier = "mango" })
+hl.animation({ leaf = "layers",      enabled = true, speed = 3, bezier = "mango", style = "fade" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 2.5, bezier = "mango", style = "slide" })''',
         "smooth": '''hl.config({ animations = { enabled = true } })
 hl.animation({ leaf = "windows",     enabled = true, speed = 4, bezier = "easeOutQuint", style = "popin 90%" })
 hl.animation({ leaf = "windowsIn",   enabled = true, speed = 4, bezier = "easeOutQuint", style = "popin 90%" })
@@ -127,8 +141,10 @@ hl.config({{
         }},
     }},
     decoration = {{
-        rounding = {r["rounding"]},
-        blur = {{ enabled = true, xray = true, new_optimizations = true, size = {r["blur"][0]}, passes = {r["blur"][1]}, vibrancy = {0.4 if r.get("glass") else 0.17} }},
+        rounding = {r["rounding"]},{f"""
+        inactive_opacity = {r["dim"]},""" if r.get("dim") else ""}{"""
+        shadow = { enabled = true, range = 22, render_power = 3, offset = "0 4", color = "rgba(11111b90)" },""" if r.get("shadow") else ""}
+        blur = {{ enabled = {"false" if r.get("blur_off") else "true"}, xray = true, new_optimizations = true, size = {r["blur"][0]}, passes = {r["blur"][1]}, vibrancy = {0.4 if r.get("glass") else 0.17} }},
     }},
 }})
 {layers}{anim}
@@ -233,6 +249,7 @@ def apply(name, set_wall=True):
     if RICES[name].get("full"):
         if current() != name: enter_full(name)
         return
+    haku = False
     fx = transition(cur, name) if set_wall and cur != name and cur in RICES and not RICES[cur].get("full") else None
     try:
         wp = pick_wall(name)
@@ -253,7 +270,7 @@ def apply(name, set_wall=True):
         write(STATE, name + "\n")
         LASTF.write_text(name + "\n")
         cur = H / ".cache/current-wallpaper"
-        if set_wall and os.path.exists(wp):
+        if set_wall and os.path.exists(wp) and not r.get("shell"):
             cur.parent.mkdir(parents=True, exist_ok=True)
             if cur.is_symlink() or cur.exists(): cur.unlink()
             cur.symlink_to(wp)
@@ -266,10 +283,12 @@ def apply(name, set_wall=True):
         sh("hyprctl reload")
         sh("pkill -USR1 -x kitty")
         sh("dunstctl reload")
-        sh("pkill -x waybar")  # restart loop brings it back (never SIGUSR2, it crashes with mpris)
+        hb = globals().get("shell_bar")
+        haku = hb(r) if hb else False
+        if not haku: sh("pkill -x waybar")  # restart loop brings it back (never SIGUSR2, it crashes with mpris)
     finally:
         if fx: transition_done(fx)   # also if something above failed, so the animation never stays on screen
-    ensure_bar()   # and make sure it really got drawn
+    if not haku: ensure_bar()   # and make sure it really got drawn
     sh(f"notify-send -t 2500 'Wardrobe' '{name}: {r['desc']}'")
     return fx is not None
 
