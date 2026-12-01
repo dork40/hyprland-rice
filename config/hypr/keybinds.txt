@@ -1,0 +1,37 @@
+Super + Shift + Ctrl + 1..0  Jump to an AI (first press asks which one you want, then remembers)
+Super + Shift + Ctrl + `    Switch agent: pick which AI is yours (and open it)
+Super + Shift + Ctrl + A   Open your selected AI
+Super + F1                 Welcome: how to use the rice
+Super + /                  This cheat sheet
+Super + B                  Web browser
+Super + Enter              Terminal (kitty)
+Super + R                  App launcher
+Super + E                  File manager
+Super + C                  Close window
+Super + F                  Fullscreen
+Super + V                  Float / unfloat window
+Super + J                  Swap split direction
+Super + P                  Pseudo-tile window
+Super + Arrows             Focus window left/right/up/down
+Super + 1-0                Go to workspace 1-10
+Super + Shift + 1-0        Move window to workspace 1-10
+Super + Scroll             Next / previous workspace
+Super + Left drag          Move window
+Super + Right drag         Resize window
+Super + Tab                Window switcher
+Super + `                  Dropdown terminal
+Super + Escape             Power menu (screen off, logout, sleep, restart, shut down)
+Super + M                  Log out of Hyprland
+Print                      Screenshot an area
+Shift + Print              Screenshot the active window
+Ctrl + Print               Screenshot the whole screen
+Super + Shift + A          Screenshot an area
+Super + Shift + T          Copy text from the screen
+Super + Shift + C          Colour picker
+Super + Shift + V          Clipboard history
+Super + .                  Emoji picker
+Super + =                  Calculator
+Super + W                  Pick a wallpaper
+Super + Shift + D          Displays: resolution, refresh rate, multi-monitor layout
+Super + Shift + R          Wardrobe: switch rice style
+Super + N                  Do not disturb on / off
