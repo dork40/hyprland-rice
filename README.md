@@ -1,4 +1,4 @@
-<h1 align="center">wire</h1>
+<h1 align="center">Obsidian</h1>
 
 <p align="center">
   A complete Hyprland desktop in one command.<br>
