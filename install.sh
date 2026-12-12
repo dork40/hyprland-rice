@@ -3,6 +3,7 @@
 # Works on Arch (and Arch-based), Fedora and Ubuntu/Debian. You get the whole rice.
 #   ./install.sh    asks which edition (laptop / PC) and which graphics card (NVIDIA / AMD / Intel), then installs everything
 #   ./install.sh --restore    puts back the configs you had before the rice (they are saved, never deleted)
+#   ./install.sh --yes        don't ask before adding the Hyprland COPR (Fedora) / PPA (Ubuntu): for unattended installs
 # For scripted installs: RICE_EDITION=laptop|pc  RICE_GPU=nvidia|amd|intel|hybrid-amd|hybrid-intel|other  RICE_MAXPERF=0|1
 set -euo pipefail
 
@@ -11,12 +12,14 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CFG=${XDG_CONFIG_HOME:-$HOME/.config}
 BACKUP=$HOME/.config-rice-backup-$(date +%Y%m%d-%H%M%S)
 ORIGINAL=$HOME/.config-rice-original   # your configs from BEFORE the first install; later runs never touch it
+ASSUME_YES=${RICE_YES:-0}
 for a in "$@"; do
     case $a in
-        -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
         --restore)
             [[ -x $ORIGINAL/restore.sh ]] || { echo "No saved configs found in $ORIGINAL (nothing was replaced)."; exit 1; }
             exec "$ORIGINAL/restore.sh" ;;
+        -y|--yes) ASSUME_YES=1 ;;
         *) echo "unknown option: $a (just run ./install.sh)"; exit 1 ;;
     esac
 done
@@ -385,11 +388,29 @@ pkg_install() {
         debian) sudo apt-get install -y "$@" ;;
     esac
 }
+# Pinned downloads, checked against these SHA-256s (bump version and hash together)
+NERD_FONTS_VER=v3.5.1
+NERD_FONTS_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf   # JetBrainsMono.tar.xz
+STARSHIP_VER=v1.28.0
+STARSHIP_SHA256=fbb1a6b10f148b0cc7a174601430d0f29b80df2a115f2ab2cfc3b1c744df0e04     # starship-x86_64-unknown-linux-musl.tar.gz
+check_sha256() {   # file expected-hash
+    echo "$2  $1" | sha256sum -c --quiet - || { echo "Checksum mismatch for ${1##*/}: not installing it."; return 1; }
+}
+# Third-party package repos are only added after saying exactly what they are (or with --yes).
+confirm_repo() {   # what, where
+    echo "  This adds a third-party package repository: $1"
+    echo "    $2"
+    ((ASSUME_YES)) && return 0
+    if ! { : </dev/tty; } 2>/dev/null; then echo "  No keyboard to ask on, so I'm not adding it (run with --yes to allow)."; return 1; fi
+    local a; read -r -p "  Add it? [y/N] " a </dev/tty || return 1
+    [[ $a == [yY]* ]]
+}
 install_nerd_font() {
     grep -qi "JetBrainsMono Nerd" < <(fc-list 2>/dev/null) && return 0   # (not a pipe: with pipefail, grep -q quitting early fails it)
     say "Installing JetBrainsMono Nerd Font (the bar's icons need it)"
     local d="$HOME/.local/share/fonts/JetBrainsMonoNF" tmp; tmp=$(mktemp -d)
-    curl -fsSL --retry 3 -o "$tmp/f.tar.xz" https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz
+    curl -fsSL --retry 3 -o "$tmp/f.tar.xz" "https://github.com/ryanoasis/nerd-fonts/releases/download/$NERD_FONTS_VER/JetBrainsMono.tar.xz"
+    check_sha256 "$tmp/f.tar.xz" "$NERD_FONTS_SHA256" || { rm -rf "$tmp"; return 1; }
     mkdir -p "$d"; tar -xJf "$tmp/f.tar.xz" -C "$d"; rm -rf "$tmp"
     if command -v fc-cache >/dev/null; then fc-cache -f "$d"; fi   # (minimal systems get fontconfig with the packages; cached again after)
 }
@@ -397,7 +418,8 @@ install_starship() {
     command -v starship >/dev/null && return 0
     say "Installing starship (prompt) from its GitHub release"
     local tmp; tmp=$(mktemp -d)
-    curl -fsSL --retry 3 -o "$tmp/s.tgz" https://github.com/starship/starship/releases/latest/download/starship-x86_64-unknown-linux-musl.tar.gz
+    curl -fsSL --retry 3 -o "$tmp/s.tgz" "https://github.com/starship/starship/releases/download/$STARSHIP_VER/starship-x86_64-unknown-linux-musl.tar.gz"
+    check_sha256 "$tmp/s.tgz" "$STARSHIP_SHA256" || { rm -rf "$tmp"; return 1; }
     mkdir -p "$HOME/.local/bin"; tar -xzf "$tmp/s.tgz" -C "$HOME/.local/bin" starship; rm -rf "$tmp"
 }
 
@@ -415,7 +437,8 @@ else
             say "Updating the system first (pacman -Syu), so every package downloads"
             sudo pacman -Syu --noconfirm ;;
         fedora)
-            if pick_copr; then
+            if pick_copr && confirm_repo "the $COPR Hyprland COPR (Fedora's own Hyprland is too old for this config)" \
+                    "https://copr.fedorainfracloud.org/coprs/$COPR/"; then
                 o=${COPR%/*}; p=${COPR#*/}
                 if ((ATOMIC)); then
                     say "Immutable Fedora (Bazzite/Silverblue/Kinoite) found: adding the $COPR Hyprland COPR and layering packages with rpm-ostree"
@@ -427,7 +450,7 @@ else
                     sudo dnf copr enable -y "$COPR"
                 fi
             else
-                say "No Hyprland COPR has packages for Fedora $FEDORA_VER yet"
+                say "No Hyprland COPR added for Fedora $FEDORA_VER"
                 echo "  This config needs Hyprland 0.56 or newer, and Fedora's own Hyprland is older. I'll install everything else;"
                 echo "  install a current Hyprland yourself (or move to a Fedora version that has a COPR), then run this again."
                 keep=(); for p in "${PKGS[@]}"; do [[ $p == hyprland ]] || keep+=("$p"); done; PKGS=("${keep[@]}"); MISSING+=("hyprland(0.56+)")
@@ -438,11 +461,14 @@ else
             # PPA of Constantin Piber, a Hyprland maintainer: it has current Hyprland and its tools for every supported Ubuntu.
             hv=$(apt-cache policy hyprland 2>/dev/null | awk '/Candidate:/{print $2}')
             if [[ -z $hv || $hv == "(none)" ]] || ! printf '0.56\n%s\n' "${hv%%[+~-]*}" | sort -VC; then
-                if grep -qw ubuntu <<<"$ids"; then
+                if grep -qw ubuntu <<<"$ids" && confirm_repo "ppa:cppiber/hyprland (current Hyprland, by a Hyprland maintainer)" \
+                        "https://launchpad.net/~cppiber/+archive/ubuntu/hyprland"; then
                     say "Your Ubuntu's Hyprland is ${hv:-missing} and this rice needs 0.56+: adding the Hyprland PPA (ppa:cppiber/hyprland)"
                     command -v add-apt-repository >/dev/null || sudo apt-get install -y software-properties-common
                     sudo add-apt-repository -y ppa:cppiber/hyprland
                     sudo apt-get update
+                elif grep -qw ubuntu <<<"$ids"; then
+                    echo "  Skipped the PPA: install Hyprland 0.56+ yourself, then run this again."
                 else
                     echo "  Debian's Hyprland is ${hv:-missing}, and this config needs 0.56+. Debian testing/unstable has it."
                 fi
