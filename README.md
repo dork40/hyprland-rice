@@ -29,6 +29,22 @@ Same lines to update. It installs Hyprland and everything the desktop uses for y
 up your old configs to `~/.config-rice-original` (`./install.sh --restore` puts them back), sets up the login screen, and asks two
 things: laptop or PC, and which graphics card. Reboot, pick **Hyprland** at the login screen, done.
 
+Like to know what a script does before running it? `install.sh` is plain bash in the folder you
+just cloned, so you can open it first. In short:
+
+- It installs packages with your distro's own package manager and asks before it continues.
+- Your current configs are copied to `~/.config-rice-original`, never deleted.
+  `./install.sh --restore` puts them back.
+- It sets SDDM as the login screen so Hyprland shows up as a session.
+- The optional max-performance mode for desktops is only turned on if you say yes.
+
+## Privacy
+
+There's no telemetry. The only things that go online on their own are package installs and
+the weather in the bar (from wttr.in, using a location guessed from your IP; set
+`WEATHER_LOCATION` to pick one yourself). The AI keys only open the assistants you pick;
+nothing is signed in for you.
+
 ## Looks
 
 `Super+Shift+R` opens the Wardrobe. Pick a look and the whole desktop changes together: bar,
@@ -116,7 +132,7 @@ The installer guesses from whether there's a battery.
 
 - **Laptop:** battery in the bar, brightness keys, low-battery warnings at 15% and 5%.
 - **PC:** an optional max-performance mode (`rice-max-performance` service): CPU governor on
-  `performance`, GPU clocks pinned high, every PWM fan at 100%. Loud on purpose. Turn it off with
+  `performance`, GPU clocks pinned high, every PWM fan at 100%. It's louder, by design. Turn it off with
   `sudo systemctl disable --now rice-max-performance`.
 
 </details>
@@ -144,7 +160,8 @@ you want on that key. Terminal AIs open in their own kitty window (with the inst
 they're missing), web ones as app windows.
 
 **Yolo mode** (off by default, toggled from the bottom of the menu) starts terminal AIs without
-their "may I edit/run this?" prompts. It lets the AI change or delete anything your user can.
+their "may I edit/run this?" prompts, so they can change files your user can change. Leave it off
+if you'd rather approve each step.
 
 </details>
 
