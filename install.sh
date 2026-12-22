@@ -616,8 +616,9 @@ say "Saving your current configs before anything is replaced -> $BACKUP"
 first=0; [[ -e $ORIGINAL ]] || first=1
 mkdir -p "$BACKUP"
 : >"$BACKUP/.added"
-for d in "$HERE"/config/*; do
-    name=$(basename "$d")
+SAVE=(dunst)   # everything the rice writes to: config/* and dunst, whose config the Wardrobe generates
+for d in "$HERE"/config/*; do SAVE+=("$(basename "$d")"); done
+for name in "${SAVE[@]}"; do
     if [[ -e $CFG/$name || -L $CFG/$name ]]; then cp -a "$CFG/$name" "$BACKUP/"
     else echo "$name" >>"$BACKUP/.added"; fi       # didn't exist before: restore removes it
 done
@@ -628,7 +629,7 @@ set -eu
 SAVED=\$(cd "\$(dirname "\$0")" && pwd)
 CFG=\${XDG_CONFIG_HOME:-\$HOME/.config}
 OUT=\$HOME/.config-rice-removed-\$(date +%Y%m%d-%H%M%S); mkdir -p "\$OUT"
-for n in $(cd "$HERE/config" && ls | tr '\n' ' '); do
+for n in ${SAVE[*]}; do
     [[ -e \$CFG/\$n || -L \$CFG/\$n ]] && mv "\$CFG/\$n" "\$OUT/"
     [[ -e \$SAVED/\$n || -L \$SAVED/\$n ]] && cp -a "\$SAVED/\$n" "\$CFG/"
 done
@@ -639,6 +640,23 @@ if ((first)); then ln -sfn "$BACKUP" "$ORIGINAL"; fi
 
 say "Copying configs to $CFG"
 mkdir -p "$CFG"
+# Configs kept in a dotfiles folder and linked into ~/.config (stow and the like): writing through such a link would change the
+# file in that folder, and the backup only holds the link. So the rice gets its own copy, and the folder stays as it is.
+unlink_config() {   # path below $CFG
+    local p=$CFG/$1
+    [[ -L $p ]] || return 0
+    echo "  $p is a link to $(readlink "$p"): that stays as it is, the rice uses its own copy."
+    if [[ -d $p ]]; then
+        local new; new=$(mktemp -d "$p.rice-XXXXXX")
+        cp -rL --preserve=mode,timestamps "$p/." "$new/" || echo "  (some files in it could not be copied)"
+        chmod 755 "$new"; rm "$p"; mv "$new" "$p"
+    else rm "$p"; fi
+}
+while IFS= read -r f; do unlink_config "$f"; done < <(
+    (cd "$HERE/config" && find . -mindepth 1 | sed 's|^\./||')      # parents come before what is in them
+    (cd "$HERE/editions/laptop" && find . -mindepth 1 | sed 's|^\./||')
+    printf '%s\n' dunst dunst/dunstrc {waybar,wofi,wlogout,swayosd}/style.css kitty/rice-colors.conf \
+        hypr/{rice,nvidia}.lua rices/{current,last-normal})          # written by the Wardrobe and below
 for d in "$HERE"/config/*; do cp -a "$d" "$CFG/"; done
 if [[ $EDITION == laptop ]]; then
     say "Adding the laptop extras (battery module, brightness keys, low-battery warnings)"
