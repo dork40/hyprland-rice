@@ -34,7 +34,8 @@ Like to know what a script does before running it? `install.sh` is plain bash in
 just cloned, so you can open it first. In short:
 
 - It installs packages with your distro's own package manager and asks before it continues.
-- Your current configs are copied to `~/.config-rice-original`, never deleted.
+- Your current configs are copied to `~/.config-rice-original`, never deleted. Configs linked in from a
+  dotfiles folder stay untouched there.
   `./install.sh --restore` puts them back.
 - It sets SDDM as the login screen so Hyprland shows up as a session.
 - The optional max-performance mode for desktops is only turned on if you say yes.

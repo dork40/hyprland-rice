@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq lua5.4
+      - name: shellcheck
+        run: shellcheck -S warning -e SC1007,SC2034,SC2164,SC2337 $(git ls-files '*.sh') editions/pc/rice-max-performance
+      - name: python
+        run: python3 -W error -m py_compile $(git ls-files '*.py')
+      - name: lua
+        run: for f in $(git ls-files '*.lua'); do luac5.4 -p "$f"; done
+
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "archlinux:latest", "fedora:latest"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: python for the Wardrobe
+        run: |
+          if command -v apt-get; then apt-get update -q && apt-get install -yq python3 diffutils
+          elif command -v pacman; then pacman -Syu --noconfirm --needed python diffutils
+          else dnf install -yq python3 diffutils findutils; fi
+      - run: bash tests/test-install.sh
+      - run: bash tests/test-scripts.sh
