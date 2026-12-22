@@ -39,8 +39,8 @@ say() { printf '\n\033[1;35m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 
 # ---- distro ---------------------------------------------------------------
 # RICE_DISTRO=arch|fedora|debian forces it. Otherwise read /etc/os-release.
+ids=" $(. /etc/os-release 2>/dev/null; echo "${ID:-} ${ID_LIKE:-}") "   # (also used below, to tell Ubuntu from Debian)
 if [[ -n ${RICE_DISTRO:-} ]]; then DISTRO=$RICE_DISTRO; else
-    ids=" $(. /etc/os-release 2>/dev/null; echo "${ID:-} ${ID_LIKE:-}") "
     case $ids in
         *" arch "*) DISTRO=arch ;;
         *" fedora "*) DISTRO=fedora ;;
@@ -64,13 +64,15 @@ elif ((det_intel));           then det_gpu=intel
 else det_gpu=other; fi
 if ls /sys/class/power_supply/BAT* >/dev/null 2>&1; then det_edition=laptop; else det_edition=pc; fi
 
+# Can we ask? (/dev/tty can look readable and writable while there is no terminal behind it: only opening it tells)
+can_ask() { { : </dev/tty >/dev/tty; } 2>/dev/null; }
 CHOICE=""
 choose() {  # choose "Question" default key1 "Label 1" key2 "Label 2" ...   -> sets CHOICE
     local q=$1 def=$2; shift 2
     local keys=() labels=() i n
     while (($#)); do keys+=("$1"); labels+=("$2"); shift 2; done
     CHOICE=$def
-    [[ -r /dev/tty && -w /dev/tty ]] || return 0      # no keyboard (scripted install): use the detected default
+    can_ask || return 0      # no keyboard (scripted install): use the detected default
     { echo; printf '\033[1m%s\033[0m\n' "$q"
       for i in "${!keys[@]}"; do
           printf '  %d) %s%s\n' $((i + 1)) "${labels[i]}" "$([[ ${keys[i]} == "$def" ]] && echo '   (suggested)')"
@@ -100,7 +102,8 @@ esac
 MAXPERF=0
 if [[ $EDITION == pc ]]; then
     MAXPERF=${RICE_MAXPERF:-}
-    if [[ $MAXPERF != 0 && $MAXPERF != 1 ]]; then
+    if [[ $MAXPERF != 0 && $MAXPERF != 1 ]] && ! can_ask; then MAXPERF=0   # only ever on when somebody said yes
+    elif [[ $MAXPERF != 0 && $MAXPERF != 1 ]]; then
         choose "Turn on max-performance mode? (CPU/GPU at full speed, fans at 100%, starts at every boot; loud)" yes \
             yes "Yes" no "No"
         [[ $CHOICE == yes ]] && MAXPERF=1 || MAXPERF=0

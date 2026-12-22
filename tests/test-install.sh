@@ -63,5 +63,28 @@ state "$HOME/.config" | diff "$work/before" - || fail "the links are not back af
 state "$HOME/dots" | diff "$work/dots" - || fail "--restore changed the dotfiles folder"
 echo "checked: linked configs"
 
+# 4. RICE_DISTRO=debian set by hand gives the same as detecting it. apt is a stand-in with an old Hyprland:
+#    nothing is downloaded or installed.
+mkdir "$work/apt"
+printf '#!/bin/sh\necho "$*" >>"$HOME/sudo.log"\n' >"$work/apt/sudo"
+printf '#!/bin/sh\n[ "$1" = policy ] && printf "hyprland:\\n  Candidate: 0.41.2+ds-1\\n"\nexit 0\n' >"$work/apt/apt-cache"
+for c in curl fc-list dpkg-query add-apt-repository; do printf '#!/bin/sh\nexit 1\n' >"$work/apt/$c"; done
+chmod +x "$work"/apt/*
+newhome debian
+PATH="$work/apt:$PATH" RICE_DISTRO=debian install --yes
+if grep -q "unbound variable" "$HOME/log"; then fail "RICE_DISTRO=debian: $(grep -m 1 "unbound variable" "$HOME/log")"; fi
+grep -q "Installing: hyprland" "$HOME/log" || fail "RICE_DISTRO=debian did not get to the packages"
+ppa=0; if grep -q "add-apt-repository -y ppa:cppiber/hyprland" "$HOME/sudo.log"; then ppa=1; fi
+ubuntu=0; if grep -Eq '^ID(_LIKE)?=.*ubuntu' /etc/os-release; then ubuntu=1; fi
+((ppa == ubuntu)) || fail "RICE_DISTRO=debian: Hyprland PPA added: $ppa, this is Ubuntu: $ubuntu"
+echo "checked: RICE_DISTRO=debian"
+
+# 5. no terminal to ask on: detected choices are used, and max-performance mode stays off (nobody said yes)
+newhome noterminal
+(unset RICE_GPU; RICE_EDITION=pc setsid -w bash "$repo/install.sh" --yes </dev/null >"$HOME/log" 2>&1) || true
+grep -q "Installing the pc edition" "$HOME/log" || fail "without a terminal: $(tail -n 1 "$HOME/log")"
+if grep -q "max-performance service" "$HOME/log"; then fail "max-performance mode was turned on without asking"; fi
+echo "checked: no terminal"
+
 ((bad)) && exit 1
 echo "ok"
