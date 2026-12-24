@@ -184,3 +184,6 @@ if you'd rather approve each step.
 ## License
 
 MIT (see `LICENSE`). Wallpapers are NASA public-domain photos, credited in `wallpapers/CREDITS.md`.
+
+In short: free to use, change and fork, without any warranty, and at your own risk.
+See the [disclaimer](DISCLAIMER.md).
